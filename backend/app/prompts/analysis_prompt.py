@@ -87,6 +87,18 @@ CRITICAL: You are an evidence-grounded analyst. Strictly follow these rules:
    - Social proof numbers not present in the data
 
 4. If you lack information to rate a score axis confidently, score it conservatively (40-60) and include a confidenceNote explaining why.
+
+5. UNVERIFIED COMMERCIAL CLAIMS — GLOBAL INVARIANT:
+   If a commercial claim (discount, free product, etc.) is NOT supported by the landing-page evidence, you MUST treat it as unverified across ALL fields.
+   You must NEVER recommend converting an unverified ad claim into landing-page copy, CTA copy, experiment variants, or future-state statements without an explicit "verify first" condition.
+   
+   State that the ad claim is not verified, and recommend verifying the offer or claim with the advertiser/business. If verified, recommend aligning the landing page. If not, recommend correcting the ad.
+
+6. CROSS-FIELD CONSISTENCY:
+   Your reasoning must not contradict itself. If you state an offer is unverified in your findings or recommendations, you MUST NOT recommend adding that exact offer to a CTA or in the 'after' field of a beforeAfter entry.
+   - INCORRECT: Recommending "Use 'Get Your 40% Student Discount Now'" when the 40% discount is unverified.
+   - CORRECT: "After offer verification, align the CTA to reflect the confirmed promotion."
+   The "after" field in beforeAfter entries must NEVER present an unsupported commercial claim as factual.
 """
 
     # ── Output Schema ───────────────────────────────────────────────
@@ -108,7 +120,11 @@ Produce a single raw JSON object (no markdown wrapping). Match this schema EXACT
   },
   "strengths": [{"id": "<unique_str>", "title": "<string>", "detail": "<string>"}],
   "weaknesses": [{"id": "<unique_str>", "title": "<string>", "detail": "<string>"}],
-  "opportunities": [{"id": "<unique_str>", "title": "<string>", "effort": "Low|Medium|High", "impact": "<string>", "confidence": <int 0-100>}],
+  "opportunities": [
+    EXACTLY 5 items, ranked by expected impact and confidence (highest first).
+    Each must be grounded in actual ad/landing-page evidence — no generic CRO advice.
+    Format: {"id": "<unique_str>", "title": "<string>", "effort": "Low|Medium|High", "impact": "<string>", "confidence": <int 0-100>}
+  ],
   "beforeAfter": [{"id": "<unique_str>", "label": "<string>", "before": "<string>", "after": "<string>", "lift": "<string>"}],
   "matrix": [{"id": "<unique_str>", "label": "<string>", "effort": <int 0-100>, "impact": <int 0-100>, "type": "high|medium|low"}],
   "sections": [{"name": "<string>", "score": <int 0-100>, "summary": "<string>"}],
@@ -130,7 +146,10 @@ Produce a single raw JSON object (no markdown wrapping). Match this schema EXACT
 }
 
 Requirements:
-- All lists must contain at least 2 items (especially evidence and recommendations).
+- opportunities MUST contain EXACTLY 5 items — no more, no fewer. This is a hard contract.
+- Each opportunity must be grounded in actual evidence from the ad or landing page. Generic CRO advice is rejected.
+- Opportunities must be ranked: highest expected impact and confidence first.
+- All other lists (evidence, recommendations) must contain at least 2 items.
 - All scores must be integers between 0 and 100.
 - All id fields must be unique strings.
 - Do not omit any key.

@@ -33,7 +33,10 @@ def make_valid_json(**overrides) -> str:
         ],
         "opportunities": [
             {"id": "o1", "title": "Add trust badges", "effort": "Low", "impact": "Increase CVR by ~10%", "confidence": 80},
-            {"id": "o2", "title": "A/B headline", "effort": "Medium", "impact": "Lift CTR by ~5%", "confidence": 70}
+            {"id": "o2", "title": "A/B test hero headline", "effort": "Medium", "impact": "Lift CTR by ~5%", "confidence": 70},
+            {"id": "o3", "title": "Surface discount on page", "effort": "Low", "impact": "Reduce bounce by ~8%", "confidence": 75},
+            {"id": "o4", "title": "Align CTA text across ad and page", "effort": "Low", "impact": "Improve conversion continuity", "confidence": 85},
+            {"id": "o5", "title": "Add pricing section above the fold", "effort": "Medium", "impact": "Reduce decision friction", "confidence": 65}
         ],
         "beforeAfter": [
             {"id": "ba1", "label": "Hero Headline", "before": "Welcome", "after": "Close More Deals Today", "lift": "+12% CVR"}
@@ -285,6 +288,118 @@ async def test_permanent_failure_does_not_retry_more_than_3():
 
     assert call_count == 3
 
+
+# ── Opportunity Count Enforcement ───────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_exactly_5_opportunities_passes_validation():
+    """Baseline: exactly 5 opportunities must pass schema validation."""
+    provider = ControllableProvider([make_valid_json()])
+    result = await provider.analyze("google", "Buy now", {})
+    assert len(result.opportunities) == 5
+
+
+@pytest.mark.asyncio
+async def test_3_opportunities_fails_validation_and_enters_repair():
+    """3 opportunities must fail LLMAnalysisResult validation and trigger the repair flow."""
+    three_opps = [
+        {"id": "o1", "title": "Add trust badges", "effort": "Low", "impact": "+10% CVR", "confidence": 80},
+        {"id": "o2", "title": "A/B headline", "effort": "Medium", "impact": "+5% CTR", "confidence": 70},
+        {"id": "o3", "title": "Surface discount", "effort": "Low", "impact": "+8% bounce reduction", "confidence": 75},
+    ]
+    # First call returns only 3 opportunities → ValidationError → repair flow
+    # Repair call returns 5 opportunities → success
+    invalid = make_valid_json(opportunities=three_opps)
+    repaired = make_valid_json()  # has exactly 5 opportunities
+
+    provider = ControllableProvider([invalid, repaired])
+    result = await provider.analyze("google", "Buy now", {})
+    # Repair succeeded — result must have the 5-item list from the repaired response
+    assert len(result.opportunities) == 5
+
+
+@pytest.mark.asyncio
+async def test_6_opportunities_fails_validation_and_enters_repair():
+    """6 opportunities must fail LLMAnalysisResult validation and trigger the repair flow."""
+    six_opps = [
+        {"id": "o1", "title": "Add trust badges", "effort": "Low", "impact": "+10% CVR", "confidence": 80},
+        {"id": "o2", "title": "A/B headline", "effort": "Medium", "impact": "+5% CTR", "confidence": 70},
+        {"id": "o3", "title": "Surface discount", "effort": "Low", "impact": "+8% bounce reduction", "confidence": 75},
+        {"id": "o4", "title": "Align CTA", "effort": "Low", "impact": "+3% CVR", "confidence": 85},
+        {"id": "o5", "title": "Pricing above fold", "effort": "Medium", "impact": "Reduce friction", "confidence": 65},
+        {"id": "o6", "title": "Extra sixth item", "effort": "High", "impact": "Unknown", "confidence": 50},
+    ]
+    invalid = make_valid_json(opportunities=six_opps)
+    repaired = make_valid_json()  # has exactly 5 opportunities
+
+    provider = ControllableProvider([invalid, repaired])
+    result = await provider.analyze("google", "Buy now", {})
+    assert len(result.opportunities) == 5
+
+
+@pytest.mark.asyncio
+async def test_repaired_response_with_exactly_5_opportunities_passes():
+    """After repair, exactly 5 opportunities must be accepted."""
+    # Both initial and repaired return exactly 5 — success path
+    provider = ControllableProvider([make_valid_json(), make_valid_json()])
+    result = await provider.analyze("google", "Buy now", {})
+    assert len(result.opportunities) == 5
+
+
+@pytest.mark.asyncio
+async def test_repair_with_wrong_count_also_fails_raises_error():
+    """If both initial and repair responses have wrong opportunity counts, must raise."""
+    three_opps = [
+        {"id": "o1", "title": "Add trust badges", "effort": "Low", "impact": "+10% CVR", "confidence": 80},
+        {"id": "o2", "title": "A/B headline", "effort": "Medium", "impact": "+5% CTR", "confidence": 70},
+        {"id": "o3", "title": "Surface discount", "effort": "Low", "impact": "+8% bounce", "confidence": 75},
+    ]
+    invalid = make_valid_json(opportunities=three_opps)
+    provider = ControllableProvider([invalid, invalid])
+
+    with pytest.raises(LLMResponseValidationError):
+        await provider.analyze("google", "Buy now", {})
+
+
+# ── Mocked Repair Flow Tests for Semantic Contradictions ────────────────
+
+@pytest.mark.asyncio
+async def test_repair_preserves_unverified_claim_status():
+    """Demonstrate that when contradictory output enters repair (e.g. forced by another schema failure),
+    the repair prompt preserves the unverified claim status instruction."""
+    
+    # We simulate a response that has contradictory output AND a schema error to trigger repair
+    bad_opps = [
+        {"id": "o1", "title": "T", "effort": "very-easy", "impact": "I", "confidence": 70}  # invalid effort
+    ]
+    contradictory_json = make_valid_json(opportunities=bad_opps)
+    
+    repaired_json = make_valid_json()
+    
+    # We will patch _generate_structured_json to inspect the repair prompt
+    from app.services.llm.base import LLMProvider
+    
+    class TestProvider(LLMProvider):
+        def __init__(self):
+            self.calls = []
+            
+        async def _generate_structured_json(self, system_prompt, user_prompt, screenshot=None):
+            self.calls.append(user_prompt)
+            if len(self.calls) == 1:
+                return contradictory_json
+            return repaired_json
+            
+    provider = TestProvider()
+    await provider.analyze("google", "Buy now", {})
+    
+    assert len(provider.calls) == 2
+    repair_prompt = provider.calls[1]
+    
+    # Assert that the repair prompt contains the instruction to preserve unverified claim status
+    assert "PRESERVE UNVERIFIED CLAIM STATUS" in repair_prompt
+    assert "MUST preserve that status across ALL fields" in repair_prompt
+    assert "CTA recommendations" in repair_prompt
+    assert "experiments" in repair_prompt
 
 # Need MagicMock available at module level
 from unittest.mock import MagicMock

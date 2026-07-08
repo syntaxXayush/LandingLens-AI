@@ -180,7 +180,7 @@ class LLMAnalysisResult(BaseModel):
     scores: ScoreBreakdown
     strengths: List[Strength]
     weaknesses: List[Weakness]
-    opportunities: List[Opportunity]
+    opportunities: List[Opportunity] = Field(..., min_length=5, max_length=5)
     beforeAfter: List[BeforeAfter]
     matrix: List[MatrixPoint]
     sections: List[SectionScore]

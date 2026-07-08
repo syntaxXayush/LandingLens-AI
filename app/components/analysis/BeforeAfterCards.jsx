@@ -4,6 +4,7 @@ import { ArrowRight, TrendingUp } from 'lucide-react'
 import { motion } from 'framer-motion'
 
 export function BeforeAfterCards({ items = [] }) {
+  if (items.length === 0) return null
   return (
     <Card className="p-6">
       <div className="flex items-center justify-between mb-5">

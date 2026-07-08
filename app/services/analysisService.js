@@ -1,47 +1,49 @@
-// Analysis service — the only place UI code learns about ad-LP audits.
-//
-// Real-backend wiring (after backend ships):
-//   import { apiClient } from './apiClient'
-//   import { endpoints } from './endpoints'
-//   create: (payload) => apiClient.post(endpoints.analyses.create, payload).then(r => r.data),
-//   getById: (id)   => apiClient.get(endpoints.analyses.detail(id)).then(r => r.data),
-//   regenerateExperiments: (id) => apiClient.post(endpoints.analyses.experiments(id)).then(r => r.data),
-//
-// Until then we return shaped mocks. Mock data is centralized in `lib/mockData.js`
-// and is intentionally absent from UI components.
-
-import { mockResolve } from './apiClient'
+import { apiClient } from './apiClient'
 import { endpoints } from './endpoints'
-import { MOCK_ANALYSIS } from '@/lib/mockData'
-
-/** @typedef {import('@/types').Analysis} Analysis */
-/** @typedef {import('@/types').AnalysisCreatePayload} AnalysisCreatePayload */
-/** @typedef {import('@/types').Experiment} Experiment */
 
 export const analysisService = {
   /**
-   * Submit a new analysis. Backend: POST /api/analyses
-   * @param {AnalysisCreatePayload} payload
-   * @returns {Promise<{ id: string, status: string } & AnalysisCreatePayload>}
+   * Submit a new analysis. Backend: POST /api/v1/analyses
    */
-  create: async (payload) =>
-    mockResolve({ id: MOCK_ANALYSIS.id, ...payload, status: 'processing' }, 800),
+  create: async (payload) => {
+    const formData = new FormData()
+    formData.append('adType', payload.adType)
+    formData.append('landingUrl', payload.landingUrl)
+    
+    if (payload.adCopy) {
+      formData.append('adCopy', payload.adCopy)
+    }
+    if (payload.competitorUrl) {
+      formData.append('competitorUrl', payload.competitorUrl)
+    }
+    if (payload.screenshot) {
+      formData.append('screenshot', payload.screenshot)
+    }
+    
+    // axios automatically sets multipart/form-data boundary when passing FormData
+    return apiClient.post(endpoints.analyses.create, formData).then(r => r.data.data)
+  },
 
   /**
-   * Fetch one analysis. Backend: GET /api/analyses/:id
-   * @param {string} id
-   * @returns {Promise<Analysis>}
+   * Fetch one analysis. Backend: GET /api/v1/analyses/:id
    */
-  getById: async (id) => mockResolve({ ...MOCK_ANALYSIS, id }, 700),
+  getById: async (id) => {
+    return apiClient.get(endpoints.analyses.detail(id)).then(r => r.data.data)
+  },
 
   /**
-   * Regenerate experiments. Backend: POST /api/analyses/:id/experiments
-   * @param {string} id
-   * @returns {Promise<Experiment[]>}
+   * Delete one analysis. Backend: DELETE /api/v1/analyses/:id
    */
-  regenerateExperiments: async (id) =>
-    mockResolve(MOCK_ANALYSIS.experiments, 900),
+  delete: async (id) => {
+    return apiClient.delete(endpoints.analyses.remove(id))
+  },
+
+  /**
+   * Regenerate experiments. Backend: POST /api/v1/analyses/:id/experiments
+   */
+  regenerateExperiments: async (id) => {
+    return apiClient.post(endpoints.analyses.experiments(id)).then(r => r.data.data)
+  },
 }
 
-// Endpoint paths kept in scope so callers can introspect during integration.
 export const analysisEndpoints = endpoints.analyses

@@ -1,84 +1,89 @@
-from playwright.async_api import async_playwright
+from playwright.sync_api import sync_playwright
 from typing import Optional
 from bs4 import BeautifulSoup
 from app.services.scraper.base import PageScraper, ScrapedPage
-from app.services.scraper.ssrf import validate_url_safe
-from app.services.scraper.httpx_scraper import ScraperError
+from app.services.scraper.ssrf import is_ip_allowed
+from app.services.scraper.httpx_scraper import ScraperError, HttpxScraper
 import structlog
+import asyncio
+import urllib.parse
+import socket
+import ipaddress
 
 logger = structlog.get_logger(__name__)
 
-class BrowserManager:
-    """Manages a single browser instance lifecycle."""
-    _playwright = None
-    _browser = None
-    
-    @classmethod
-    async def get_browser(cls):
-        if cls._browser is None:
-            cls._playwright = await async_playwright().start()
-            cls._browser = await cls._playwright.chromium.launch(headless=True)
-        return cls._browser
-        
-    @classmethod
-    async def close(cls):
-        if cls._browser:
-            await cls._browser.close()
-            cls._browser = None
-        if cls._playwright:
-            await cls._playwright.stop()
-            cls._playwright = None
+def validate_url_safe_sync(url: str) -> str:
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise ScraperError("Only HTTP and HTTPS URLs are allowed.")
+    hostname = parsed.hostname
+    if not hostname:
+        raise ScraperError("Invalid URL hostname.")
+    try:
+        ipaddress.ip_address(hostname)
+        if not is_ip_allowed(hostname):
+            raise ScraperError(f"IP address {hostname} is forbidden.")
+        return url
+    except ValueError:
+        pass
+    try:
+        addr_info = socket.getaddrinfo(hostname, None, proto=socket.IPPROTO_TCP)
+    except socket.gaierror:
+        raise ScraperError(f"Could not resolve hostname: {hostname}")
+    for info in addr_info:
+        ip = info[4][0]
+        if not is_ip_allowed(ip):
+            raise ScraperError(f"Hostname {hostname} resolves to forbidden IP: {ip}")
+    return url
 
 class PlaywrightScraper(PageScraper):
-    """Fallback scraper using Playwright for JS-rendered apps."""
+    """Fallback scraper using Playwright for JS-rendered apps (Runs in a thread to avoid async loop issues)."""
     
     def __init__(self, timeout_ms: int = 15000):
         self.timeout_ms = timeout_ms
         
-    async def scrape(self, url: str) -> ScrapedPage:
-        # Prevent SSRF on initial navigation
-        await validate_url_safe(url)
-        
-        browser = await BrowserManager.get_browser()
-        context = await browser.new_context()
-        page = await context.new_page()
-        
-        try:
-            # Note: Playwright doesn't easily expose IP resolution for every redirect natively 
-            # in a way that blocks SSRF reliably without deep request interception.
-            # We intercept requests to enforce SSRF checks on main navigations.
-            async def route_handler(route, request):
-                if request.resource_type == "document":
-                    try:
-                        await validate_url_safe(request.url)
-                        await route.continue_()
-                    except Exception as e:
-                        logger.warning("playwright.ssrf.blocked", url=request.url, error=str(e))
-                        await route.abort("blockedbyclient")
-                else:
-                    await route.continue_()
+    def _scrape_sync(self, url: str) -> ScrapedPage:
+        validate_url_safe_sync(url)
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            context = browser.new_context()
+            page = context.new_page()
+            
+            try:
+                def route_handler(route):
+                    if route.request.resource_type == "document":
+                        try:
+                            validate_url_safe_sync(route.request.url)
+                            route.continue_()
+                        except Exception as e:
+                            logger.warning("playwright.ssrf.blocked", url=route.request.url, error=str(e))
+                            route.abort("blockedbyclient")
+                    else:
+                        route.continue_()
+                        
+                page.route("**/*", route_handler)
+                
+                response = page.goto(url, timeout=30000, wait_until="domcontentloaded")
+                if not response:
+                    raise ScraperError("Failed to load page.")
                     
-            await page.route("**/*", route_handler)
-            
-            response = await page.goto(url, timeout=self.timeout_ms, wait_until="networkidle")
-            if not response:
-                raise ScraperError("Failed to load page.")
+                if not (200 <= response.status < 400):
+                    raise ScraperError(f"HTTP {response.status} returned.")
+                    
+                html = page.content()
+                final_url = page.url
                 
-            if not (200 <= response.status < 400):
-                raise ScraperError(f"HTTP {response.status} returned.")
+                parsed = HttpxScraper()._parse_html(final_url, html)
+                parsed.method_used = "playwright"
+                parsed.is_client_rendered = True
+                return parsed
                 
-            html = await page.content()
-            final_url = page.url
-            
-            # Use same parser as HttpxScraper for consistency
-            from app.services.scraper.httpx_scraper import HttpxScraper
-            parsed = HttpxScraper()._parse_html(final_url, html)
-            parsed.method_used = "playwright"
-            parsed.is_client_rendered = True
-            return parsed
-            
-        except Exception as e:
-            raise ScraperError(f"Playwright execution failed: {str(e)}")
-        finally:
-            await page.close()
-            await context.close()
+            except Exception as e:
+                raise ScraperError(f"Playwright execution failed: {str(e)}")
+            finally:
+                page.close()
+                context.close()
+                browser.close()
+
+    async def scrape(self, url: str) -> ScrapedPage:
+        return await asyncio.to_thread(self._scrape_sync, url)

@@ -1,6 +1,6 @@
 'use client'
 import { Card } from '@/components/ui/card'
-import { SCORE_KEYS } from '@/constants'
+import { SCORE_AXES } from '@/lib/scores'
 import { motion } from 'framer-motion'
 
 export function ConversionScorecard({ scores }) {
@@ -12,7 +12,7 @@ export function ConversionScorecard({ scores }) {
       </div>
       <p className="text-xs text-muted-foreground mb-5">Quantified evaluation of every consistency dimension</p>
       <div className="grid sm:grid-cols-2 gap-x-6 gap-y-4">
-        {SCORE_KEYS.map(({ key, label }, idx) => {
+        {SCORE_AXES.map(({ key, label }, idx) => {
           const v = scores[key]
           const color = v >= 80 ? 'bg-emerald-500' : v >= 60 ? 'bg-primary' : v >= 40 ? 'bg-amber-500' : 'bg-rose-500'
           const text = v >= 80 ? 'text-emerald-500' : v >= 60 ? 'text-primary' : v >= 40 ? 'text-amber-500' : 'text-rose-500'

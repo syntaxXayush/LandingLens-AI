@@ -21,7 +21,13 @@ def make_valid_llm_result():
         ),
         strengths=[Strength(id="s1", title="T", detail="D")],
         weaknesses=[Weakness(id="w1", title="T", detail="D")],
-        opportunities=[Opportunity(id="o1", title="T", effort="Low", impact="I", confidence=80)],
+        opportunities=[
+            Opportunity(id="o1", title="T", effort="Low", impact="I", confidence=80),
+            Opportunity(id="o2", title="T2", effort="Medium", impact="I2", confidence=70),
+            Opportunity(id="o3", title="T3", effort="Low", impact="I3", confidence=75),
+            Opportunity(id="o4", title="T4", effort="Medium", impact="I4", confidence=65),
+            Opportunity(id="o5", title="T5", effort="High", impact="I5", confidence=60),
+        ],
         beforeAfter=[], matrix=[], sections=[],
         evidence=[EvidenceItem(
             id="ev1", priority="high", title="T", problem="P",

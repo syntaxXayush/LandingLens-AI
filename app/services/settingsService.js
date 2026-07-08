@@ -1,28 +1,20 @@
-// Workspace settings service.
-//
-// Real-backend wiring:
-//   get:    apiClient.get(endpoints.settings.get).then(r => r.data)
-//   update: apiClient.patch(endpoints.settings.update, patch).then(r => r.data)
-
-import { mockResolve } from './apiClient'
+import { apiClient } from './apiClient'
 import { endpoints } from './endpoints'
 
-/** @typedef {import('@/types').Settings} Settings */
-/** @typedef {import('@/types').SettingsPatch} SettingsPatch */
-
 export const settingsService = {
-  /** @returns {Promise<Settings>} */
-  get: async () => mockResolve({
-    workspaceName: 'Acme Growth',
-    apiKey: '',
-    notifications: { weeklyDigest: true, productUpdates: false },
-  }, 300),
+  /**
+   * Fetch current workspace settings. Backend: GET /api/v1/settings
+   */
+  get: async () => {
+    return apiClient.get(endpoints.settings.get).then(r => r.data.data)
+  },
 
   /**
-   * @param {SettingsPatch} patch
-   * @returns {Promise<{ ok: true, patch: SettingsPatch }>}
+   * Update workspace settings. Backend: PATCH /api/v1/settings
    */
-  update: async (patch) => mockResolve({ ok: true, patch }, 400),
+  update: async (payload) => {
+    return apiClient.patch(endpoints.settings.update, payload).then(r => r.data.data)
+  },
 }
 
 export const settingsEndpoints = endpoints.settings

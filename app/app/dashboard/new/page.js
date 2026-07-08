@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { motion } from 'framer-motion'
 import { toast } from 'sonner'
+import { useMutation } from '@tanstack/react-query'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,38 +19,49 @@ import { Sparkles, UploadCloud, X, Link2, ArrowRight, Loader2 } from 'lucide-rea
 
 const schema = z.object({
   adType: z.string().min(1),
-  adCopy: z.string().min(10, 'Add at least a sentence of ad copy.'),
+  adCopy: z.string().optional(),
   landingUrl: z.string().url('Please enter a valid URL'),
   competitorUrl: z.string().url().optional().or(z.literal('')),
+  screenshot: z.any().optional(),
+}).superRefine((data, ctx) => {
+  if (!data.adCopy && !data.screenshot) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'You must provide at least one of ad copy or a screenshot.',
+      path: ['adCopy'],
+    })
+  }
 })
 
 export default function NewAnalysisPage() {
   const router = useRouter()
-  const [submitting, setSubmitting] = useState(false)
-  const [file, setFile] = useState(null)
-  const { register, control, handleSubmit, formState: { errors }, watch } = useForm({
+  
+  const { register, control, handleSubmit, formState: { errors }, watch, setValue } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: { adType: 'google', adCopy: '', landingUrl: '', competitorUrl: '' },
+    defaultValues: { adType: 'google', adCopy: '', landingUrl: '', competitorUrl: '', screenshot: null },
   })
   const adCopy = watch('adCopy') ?? ''
+  const file = watch('screenshot')
 
   const onDrop = useCallback((e) => {
     e.preventDefault()
     const f = e.dataTransfer?.files?.[0]
-    if (f) setFile(f)
-  }, [])
+    if (f) setValue('screenshot', f, { shouldValidate: true })
+  }, [setValue])
 
-  const onSubmit = async (values) => {
-    setSubmitting(true)
-    const tid = toast.loading('Running AI audit…')
-    try {
-      const res = await analysisService.create({ ...values, screenshot: file?.name })
-      toast.success('Analysis ready', { id: tid, description: 'Your report is generated.' })
+  const mutation = useMutation({
+    mutationFn: analysisService.create,
+    onSuccess: (res) => {
+      toast.success('Analysis ready', { description: 'Your report is generated.' })
       router.push(`/dashboard/analysis/${res.id}`)
-    } catch (err) {
-      toast.error('Something went wrong', { id: tid, description: err.message })
-      setSubmitting(false)
+    },
+    onError: (err) => {
+      toast.error('Something went wrong', { description: err.message })
     }
+  })
+
+  const onSubmit = (values) => {
+    mutation.mutate(values)
   }
 
   return (
@@ -107,7 +119,10 @@ export default function NewAnalysisPage() {
           <Label className="mb-3 block">Screenshot upload <span className="text-muted-foreground font-normal">(optional)</span></Label>
           <div onDragOver={(e) => e.preventDefault()} onDrop={onDrop}
             className="relative rounded-xl border border-dashed border-border bg-muted/20 px-6 py-10 text-center hover:border-foreground/30 transition-colors">
-            <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="absolute inset-0 opacity-0 cursor-pointer" />
+            <input type="file" accept="image/*" onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) setValue('screenshot', f, { shouldValidate: true })
+            }} className="absolute inset-0 opacity-0 cursor-pointer" />
             {file ? (
               <div className="flex items-center justify-center gap-3">
                 <div className="h-10 w-10 rounded-md bg-primary/10 grid place-items-center"><UploadCloud className="h-5 w-5 text-primary" /></div>
@@ -115,7 +130,7 @@ export default function NewAnalysisPage() {
                   <p className="text-sm font-medium">{file.name}</p>
                   <p className="text-xs text-muted-foreground">{(file.size / 1024).toFixed(1)} KB</p>
                 </div>
-                <Button type="button" variant="ghost" size="icon" className="h-8 w-8 ml-2 relative z-10" onClick={(e) => { e.preventDefault(); setFile(null) }}>
+                <Button type="button" variant="ghost" size="icon" className="h-8 w-8 ml-2 relative z-10" onClick={(e) => { e.preventDefault(); setValue('screenshot', null, { shouldValidate: true }) }}>
                   <X className="h-4 w-4" />
                 </Button>
               </div>
@@ -133,8 +148,8 @@ export default function NewAnalysisPage() {
           <p className="text-xs text-muted-foreground inline-flex items-center gap-2">
             <Sparkles className="h-3.5 w-3.5 text-primary" /> Average run takes ~12 seconds
           </p>
-          <Button type="submit" size="lg" disabled={submitting} className="h-11 px-5 gap-2">
-            {submitting ? <><Loader2 className="h-4 w-4 animate-spin" /> Analyzing…</> : <>Run analysis <ArrowRight className="h-4 w-4" /></>}
+          <Button type="submit" size="lg" disabled={mutation.isPending} className="h-11 px-5 gap-2">
+            {mutation.isPending ? <><Loader2 className="h-4 w-4 animate-spin" /> Analyzing…</> : <>Run analysis <ArrowRight className="h-4 w-4" /></>}
           </Button>
         </div>
       </form>

@@ -57,13 +57,15 @@ async def validate_url_safe(url: str) -> str:
     if not hostname:
         raise SSRFError("Invalid URL hostname.")
         
-    # If hostname is already an IP
+    # If hostname is already a literal IP address, validate it directly
     try:
+        ipaddress.ip_address(hostname)
+        # It's a valid IP literal — check it
         if not is_ip_allowed(hostname):
             raise SSRFError(f"IP address {hostname} is forbidden.")
         return url
     except ValueError:
-        pass # It's a hostname, proceed to DNS resolution
+        pass  # It's a hostname, proceed to DNS resolution
 
     loop = asyncio.get_running_loop()
     try:

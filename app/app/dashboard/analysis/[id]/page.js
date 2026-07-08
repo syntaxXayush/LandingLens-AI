@@ -1,8 +1,10 @@
 'use client'
 import { use } from 'react'
 import Link from 'next/link'
-import { useQuery } from '@tanstack/react-query'
+import { useRouter } from 'next/navigation'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
+import { toast } from 'sonner'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -24,13 +26,53 @@ import { PriorityBarChart } from '@/components/charts/PriorityBarChart'
 import { CopyButton } from '@/components/ui/copy-button'
 import { analysisService } from '@/services/analysisService'
 import { AD_TYPES } from '@/constants'
-import { ArrowLeft, Download, Share2, Sparkles, ExternalLink, Clock } from 'lucide-react'
+import { ArrowLeft, Download, Share2, Sparkles, ExternalLink, Clock, AlertTriangle, Trash2, Loader2 } from 'lucide-react'
 import { format } from 'date-fns'
 
 export default function AnalysisResultPage({ params }) {
   const { id } = use(params)
-  const { data, isLoading } = useQuery({ queryKey: ['analysis', id], queryFn: () => analysisService.getById(id) })
-  if (isLoading || !data) return <LoadingState />
+  const router = useRouter()
+  const queryClient = useQueryClient()
+  
+  const { data, isLoading, isError, error } = useQuery({ queryKey: ['analysis', id], queryFn: () => analysisService.getById(id), retry: 1 })
+  
+  const deleteMutation = useMutation({
+    mutationFn: analysisService.delete,
+    onSuccess: () => {
+      toast.success('Analysis deleted')
+      queryClient.invalidateQueries(['history-recent'])
+      queryClient.invalidateQueries(['stats'])
+      router.push('/dashboard/history')
+    },
+    onError: (err) => toast.error('Failed to delete', { description: err.message })
+  })
+
+  const regenerateMutation = useMutation({
+    mutationFn: analysisService.regenerateExperiments,
+    onSuccess: (newExperiments) => {
+      toast.success('Experiments regenerated')
+      // Update the cache directly so the UI updates
+      queryClient.setQueryData(['analysis', id], (old) => {
+        if (!old) return old
+        return { ...old, experiments: newExperiments }
+      })
+    },
+    onError: (err) => toast.error('Regeneration failed', { description: err.message })
+  })
+
+  if (isLoading) return <LoadingState />
+  if (isError) return (
+    <div className="px-6 py-8 max-w-7xl mx-auto w-full">
+      <Card className="p-10 text-center flex flex-col items-center max-w-lg mx-auto">
+        <AlertTriangle className="h-10 w-10 text-rose-500 mb-4" />
+        <h2 className="text-xl font-semibold tracking-tight">Analysis unavailable</h2>
+        <p className="text-muted-foreground mt-2">{error?.message || 'Could not load analysis data.'}</p>
+        <Button className="mt-6 gap-2" variant="outline" onClick={() => window.location.href = '/dashboard/history'}><ArrowLeft className="h-4 w-4" /> Back to history</Button>
+      </Card>
+    </div>
+  )
+  if (!data) return null
+
   const ad = AD_TYPES.find(a => a.value === data.adType)
 
   return (
@@ -46,7 +88,7 @@ export default function AnalysisResultPage({ params }) {
             <Badge variant="outline" className="gap-1.5 bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Completed</Badge>
             <span className="text-xs text-muted-foreground inline-flex items-center gap-1"><Clock className="h-3 w-3" /> {format(new Date(data.createdAt), 'MMM d, yyyy · h:mm a')}</span>
           </div>
-          <h1 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight truncate">Analysis #{data.id}</h1>
+          <h1 className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight truncate">Analysis #{data.id.slice(-6)}</h1>
           <div className="mt-1 inline-flex items-center gap-1">
             <a href={data.landingUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors">
               {data.landingUrl} <ExternalLink className="h-3 w-3" />
@@ -55,6 +97,10 @@ export default function AnalysisResultPage({ params }) {
           </div>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" size="sm" className="gap-1.5" disabled={deleteMutation.isPending} onClick={() => deleteMutation.mutate(id)}>
+            {deleteMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5 text-rose-500" />} 
+            <span className={deleteMutation.isPending ? "" : "text-rose-500"}>Delete</span>
+          </Button>
           <Button variant="outline" size="sm" className="gap-1.5"><Share2 className="h-3.5 w-3.5" /> Share</Button>
           <Button size="sm" className="gap-1.5"><Download className="h-3.5 w-3.5" /> Export PDF</Button>
         </div>
@@ -128,7 +174,10 @@ export default function AnalysisResultPage({ params }) {
               <h3 className="font-semibold tracking-tight">Recommended experiments</h3>
               <p className="text-sm text-muted-foreground mt-0.5">Hypotheses generated from the highest-priority findings</p>
             </div>
-            <Button variant="outline" size="sm" className="gap-1.5"><Sparkles className="h-3.5 w-3.5" /> Regenerate</Button>
+            <Button variant="outline" size="sm" className="gap-1.5" disabled={regenerateMutation.isPending} onClick={() => regenerateMutation.mutate(id)}>
+              {regenerateMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />} 
+              Regenerate
+            </Button>
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {data.experiments.map((x, i) => <ExperimentCard key={x.id} item={x} index={i} />)}

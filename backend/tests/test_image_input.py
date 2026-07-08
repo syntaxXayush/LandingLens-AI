@@ -156,7 +156,13 @@ async def test_real_image_bytes_reach_llm_provider():
                            "personaMatch": 80, "objectionHandling": 80, "visualHierarchy": 80},
                 "strengths": [{"id": "s1", "title": "T", "detail": "D"}],
                 "weaknesses": [{"id": "w1", "title": "T", "detail": "D"}],
-                "opportunities": [{"id": "o1", "title": "T", "effort": "Low", "impact": "I", "confidence": 70}],
+                "opportunities": [
+                    {"id": "o1", "title": "T", "effort": "Low", "impact": "I", "confidence": 70},
+                    {"id": "o2", "title": "T2", "effort": "Medium", "impact": "I2", "confidence": 70},
+                    {"id": "o3", "title": "T3", "effort": "Low", "impact": "I3", "confidence": 75},
+                    {"id": "o4", "title": "T4", "effort": "Medium", "impact": "I4", "confidence": 65},
+                    {"id": "o5", "title": "T5", "effort": "High", "impact": "I5", "confidence": 60}
+                ],
                 "beforeAfter": [], "matrix": [], "sections": [], "evidence": [],
                 "recommendations": [], "experiments": []
             })
@@ -188,7 +194,13 @@ async def test_no_image_sends_none_to_llm():
                            "personaMatch": 75, "objectionHandling": 75, "visualHierarchy": 75},
                 "strengths": [{"id": "s1", "title": "T", "detail": "D"}],
                 "weaknesses": [{"id": "w1", "title": "T", "detail": "D"}],
-                "opportunities": [{"id": "o1", "title": "T", "effort": "Low", "impact": "I", "confidence": 70}],
+                "opportunities": [
+                    {"id": "o1", "title": "T", "effort": "Low", "impact": "I", "confidence": 70},
+                    {"id": "o2", "title": "T2", "effort": "Medium", "impact": "I2", "confidence": 70},
+                    {"id": "o3", "title": "T3", "effort": "Low", "impact": "I3", "confidence": 75},
+                    {"id": "o4", "title": "T4", "effort": "Medium", "impact": "I4", "confidence": 65},
+                    {"id": "o5", "title": "T5", "effort": "High", "impact": "I5", "confidence": 60}
+                ],
                 "beforeAfter": [], "matrix": [], "sections": [], "evidence": [],
                 "recommendations": [], "experiments": []
             })
@@ -215,7 +227,13 @@ async def test_ad_copy_only_analysis_succeeds():
                            "personaMatch": 70, "objectionHandling": 70, "visualHierarchy": 70},
                 "strengths": [{"id": "s1", "title": "T", "detail": "D"}],
                 "weaknesses": [{"id": "w1", "title": "T", "detail": "D"}],
-                "opportunities": [{"id": "o1", "title": "T", "effort": "Low", "impact": "I", "confidence": 70}],
+                "opportunities": [
+                    {"id": "o1", "title": "T", "effort": "Low", "impact": "I", "confidence": 70},
+                    {"id": "o2", "title": "T2", "effort": "Medium", "impact": "I2", "confidence": 70},
+                    {"id": "o3", "title": "T3", "effort": "Low", "impact": "I3", "confidence": 75},
+                    {"id": "o4", "title": "T4", "effort": "Medium", "impact": "I4", "confidence": 65},
+                    {"id": "o5", "title": "T5", "effort": "High", "impact": "I5", "confidence": 60}
+                ],
                 "beforeAfter": [], "matrix": [], "sections": [], "evidence": [],
                 "recommendations": [], "experiments": []
             })
@@ -241,7 +259,13 @@ async def test_screenshot_only_analysis_succeeds():
                            "personaMatch": 82, "objectionHandling": 82, "visualHierarchy": 82},
                 "strengths": [{"id": "s1", "title": "T", "detail": "D"}],
                 "weaknesses": [{"id": "w1", "title": "T", "detail": "D"}],
-                "opportunities": [{"id": "o1", "title": "T", "effort": "Low", "impact": "I", "confidence": 80}],
+                "opportunities": [
+                    {"id": "o1", "title": "T", "effort": "Low", "impact": "I", "confidence": 80},
+                    {"id": "o2", "title": "T2", "effort": "Medium", "impact": "I2", "confidence": 70},
+                    {"id": "o3", "title": "T3", "effort": "Low", "impact": "I3", "confidence": 75},
+                    {"id": "o4", "title": "T4", "effort": "Medium", "impact": "I4", "confidence": 65},
+                    {"id": "o5", "title": "T5", "effort": "High", "impact": "I5", "confidence": 60}
+                ],
                 "beforeAfter": [], "matrix": [], "sections": [], "evidence": [],
                 "recommendations": [], "experiments": []
             })
@@ -271,7 +295,13 @@ async def test_ad_copy_and_screenshot_analysis_succeeds():
                            "personaMatch": 90, "objectionHandling": 90, "visualHierarchy": 90},
                 "strengths": [{"id": "s1", "title": "T", "detail": "D"}],
                 "weaknesses": [{"id": "w1", "title": "T", "detail": "D"}],
-                "opportunities": [{"id": "o1", "title": "T", "effort": "Low", "impact": "I", "confidence": 90}],
+                "opportunities": [
+                    {"id": "o1", "title": "T", "effort": "Low", "impact": "I", "confidence": 90},
+                    {"id": "o2", "title": "T2", "effort": "Medium", "impact": "I2", "confidence": 70},
+                    {"id": "o3", "title": "T3", "effort": "Low", "impact": "I3", "confidence": 75},
+                    {"id": "o4", "title": "T4", "effort": "Medium", "impact": "I4", "confidence": 65},
+                    {"id": "o5", "title": "T5", "effort": "High", "impact": "I5", "confidence": 60}
+                ],
                 "beforeAfter": [], "matrix": [], "sections": [], "evidence": [],
                 "recommendations": [], "experiments": []
             })

@@ -7,15 +7,17 @@ from tenacity import retry, wait_exponential, stop_after_attempt, retry_if_excep
 from app.services.llm.base import LLMProvider, LLMProviderError
 from app.services.image_validator import AdImageInput
 
+from app.core.config import settings
+
 logger = structlog.get_logger(__name__)
 
 class GeminiProvider(LLMProvider):
     """Google Gemini SDK implementation of the LLM provider."""
     
     def __init__(self):
-        api_key = os.getenv("GEMINI_API_KEY", "mock-key")
+        api_key = settings.GEMINI_API_KEY or "mock-key"
         self.client = genai.Client(api_key=api_key)
-        self.model = os.getenv("GEMINI_MODEL", "gemini-2.5-pro")
+        self.model = settings.GEMINI_MODEL
 
     @retry(
         wait=wait_exponential(multiplier=1, min=2, max=10),

@@ -4,8 +4,8 @@
 // only this file (and the `mockResolve` calls in services) needs to change.
 // All paths are relative to the apiClient `baseURL` (= '/api').
 
-export const API_PREFIX = '/api'
-
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+export const API_PREFIX = `${BASE_URL}/api/v1`
 export const endpoints = {
   // Analyses ----------------------------------------------------------------
   analyses: {

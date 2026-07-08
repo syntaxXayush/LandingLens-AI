@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     MAX_REQUEST_SIZE_MB: int = 10
     SCRAPER_TIMEOUT_S: int = 30
     LLM_TIMEOUT_S: int = 60
+    LLM_PROVIDER: str = "openai"
+    GEMINI_MODEL: str = "gemini-2.5-flash"
 
     model_config = SettingsConfigDict(
         env_file=".env",

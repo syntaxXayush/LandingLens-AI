@@ -1,17 +1,48 @@
 'use client'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
+import { useEffect, useState } from 'react'
+import { useTheme } from 'next-themes'
 import { Button } from '@/components/ui/button'
 import { ArrowRight, Play, Sparkles } from 'lucide-react'
 import { DashboardPreview } from './DashboardPreview'
+import DotField from './DotField'
 
 export function Hero() {
+  const { resolvedTheme } = useTheme()
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  const isDark = mounted ? resolvedTheme === 'dark' : false
+  const glowRadius = isDark ? 160 : 92
+  const glowColor = isDark ? '#120F17' : 'rgba(148, 163, 184, 0.18)'
+  const wrapperOpacity = isDark ? 'opacity-80' : 'opacity-55'
+
   return (
     <section className="relative overflow-hidden">
       <div className="absolute inset-0 grid-bg mask-fade-bottom opacity-50 pointer-events-none" />
       <div className="absolute -top-32 left-1/2 -translate-x-1/2 h-[400px] w-[800px] bg-primary/20 blur-[120px] rounded-full pointer-events-none" />
+      <div className={`absolute inset-0 z-0 pointer-events-none ${wrapperOpacity}`}>
+        <DotField
+          dotRadius={1.5}
+          dotSpacing={14}
+          bulgeStrength={67}
+          glowRadius={glowRadius}
+          sparkle={false}
+          waveAmplitude={0}
+          cursorRadius={500}
+          cursorForce={0.1}
+          bulgeOnly
+          gradientFrom="#A855F7"
+          gradientTo="#B497CF"
+          glowColor={glowColor}
+        />
+      </div>
 
-      <div className="container max-w-6xl pt-20 pb-16 sm:pt-28 sm:pb-24 relative">
+      <div className="container max-w-6xl pt-20 pb-16 sm:pt-28 sm:pb-24 relative z-10">
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}
           className="flex justify-center mb-6">
           <div className="inline-flex items-center gap-2 rounded-full border border-border bg-muted/40 px-3 py-1 text-xs text-muted-foreground">

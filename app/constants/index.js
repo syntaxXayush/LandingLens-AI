@@ -15,16 +15,9 @@ export const PRIORITY = {
   low: { label: 'Low', tone: 'success', dot: 'bg-emerald-500' },
 }
 
-export const SCORE_KEYS = [
-  { key: 'matchScore', label: 'Match Score' },
-  { key: 'trustScore', label: 'Trust Score' },
-  { key: 'offerScore', label: 'Offer Score' },
-  { key: 'messageConsistency', label: 'Message Consistency' },
-  { key: 'ctaConsistency', label: 'CTA Consistency' },
-  { key: 'personaMatch', label: 'Persona Match' },
-  { key: 'objectionHandling', label: 'Objection Handling' },
-  { key: 'visualHierarchy', label: 'Visual Hierarchy' },
-]
+// SCORE_AXES is the canonical source — imported from lib/scores.js
+// SCORE_KEYS is kept for any legacy consumers still importing from @/constants
+export { SCORE_AXES as SCORE_KEYS } from '@/lib/scores'
 
 export const STATUS_BADGE = {
   completed: { label: 'Completed', className: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' },
